@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>金陵争锋 · 红楼大观园</title>
+<link rel="stylesheet" href="moba.css">
+<link rel="icon" href="favicon.svg">
+<body>
+<main>
+
+<canvas id="arena" width="1600" height="900"></canvas>
+<canvas id="mini" width="512" height="288" aria-label="战场小地图，按住拖动查看，松开返回英雄"></canvas>
+<button id="sound" aria-label="关闭音效" title="音效（M）"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+<div id="buff"></div><div id="notice"></div>
+<button id="stats" aria-label="查看战绩" title="按住 Tab 查看战绩"><kbd>Tab</kbd> <time>00:00</time> <span id="wave"></span></button>
+<button id="pause" aria-label="暂停" hidden>Ⅱ</button>
+<button id="guide" aria-label="玩法说明">?</button>
+<div id="launch">
+<button id="pick"><span id="face"></span><strong></strong> ▾</button>
+<button id="start">开始对战</button>
+</div>
+<div class="skills">
+<button><svg viewBox="0 0 48 48"><path/></svg><kbd>Q</kbd><i></i></button>
+<button><svg viewBox="0 0 48 48"><path/></svg><kbd>E</kbd><i></i></button>
+<button><svg viewBox="0 0 48 48"><path/></svg><kbd>R</kbd><i></i></button>
+</div>
+
+<section id="board" hidden aria-label="实时战绩">
+<h2><span id="blue"></span>　战绩　<span id="red"></span></h2>
+<div id="teams"></div>
+</section>
+</main>
+<dialog id="panel">
+  <h2></h2><p></p>
+  <fieldset id="quality">
+    <legend>渲染分辨率</legend>
+    <label><input type="radio" name="resolution" value="auto" checked>自动</label>
+    <label><input type="radio" name="resolution" value="1440">2K</label>
+    <label><input type="radio" name="resolution" value="2160">4K</label>
+    <output id="pixels"></output>
+    <small>自动匹配屏幕像素。高分辨率更耗显卡，卡顿时可切回自动。</small>
+  </fieldset>
+  <button id="resume"></button><button id="reset">重新开局</button><a href="/">返回大观园</a>
+</dialog>
+<dialog id="roster" aria-label="选择出战英雄">
+  <div id="heading">金陵争锋　·　选择英雄<button id="back" aria-label="取消选择">×</button></div>
+  <div id="showcase">
+    <div id="stage"><div id="portrait"></div></div>
+    <div id="profile">
+      <div id="specialty"></div><h2 id="identity"></h2>
+      <div id="abilities"></div>
+    </div>
+  </div>
+  <div id="selection"><div id="choices"></div><button id="confirm">确认出战</button></div>
+</dialog>
+<script src="moba-audio.js"></script>
+<script src="moba-paint.js"></script>
+<script src="moba.js"></script>
+</body></html>

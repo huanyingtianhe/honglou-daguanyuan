@@ -3,5 +3,23 @@
   <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>红楼 · 大观园</title>  <script type="module" crossorigin src="/assets/index-BS0dK5ts.js"></script>
   <link rel="stylesheet" crossorigin href="/assets/index-lgFIwagl.css">
 </head>
-  <body><div id="root"></div></body>
+  <body><div id="root"></div>  <style>
+    .navigation-bar .moba-link{display:flex;align-items:center;justify-content:center;flex:none;padding:0 14px;height:36px;margin:0 6px;color:#ffefcb;background:#883c2b;border:1px solid #bf9161;border-radius:5px;text-decoration:none;font:bold 15px serif;white-space:nowrap}
+    .navigation-bar .moba-link:hover{background:#a24e34}
+    @media(max-width:800px){.navigation-bar .moba-link{padding:0 4px;font-size:12px}}
+  </style>
+  <script>
+    const menuObserver=new MutationObserver(()=>{
+      const bar=document.querySelector('.navigation-bar')
+      if(bar && !bar.querySelector('.moba-link')){
+        const link=document.createElement('a')
+        link.className='moba-link'
+        link.href='/moba.html'
+        link.textContent='三路对战'
+        bar.append(link)
+      }
+    })
+    menuObserver.observe(document.body,{childList:true,subtree:true})
+  </script>
+</body>
 </html>
