@@ -147,6 +147,87 @@ function gardenRoads(routes,project){
   return {paths,lanes,river,inRiver,bushes,blocked,clearPath,pathTo}
 }
 
+// A stable field of worn earth and moss. Larger patches follow the verge,
+// but local variation lets grass break through the middle of the trail.
+function dressTrail(c,layer,sx,sy,ground){
+  const w=layer.width,h=layer.height
+  const mask=document.createElement('canvas')
+  mask.width=w;mask.height=h
+  const m=mask.getContext('2d',{willReadFrequently:true})
+  m.scale(sx,sy)
+  m.lineJoin=m.lineCap='round'
+  for(let i=1;i<=16;i++){
+    m.strokeStyle='rgb('+i*15+',0,0)'
+    m.lineWidth=(17-i)*5
+    m.stroke(roads.paths)
+  }
+  const field=m.getImageData(0,0,w,h),data=field.data
+  let state=5719
+  const rand=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296)
+  const values=Float32Array.from({length:65536},()=>rand()-.5)
+  function noise(x,y){
+    const ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy
+    const k=ix+iy*257
+    return (values[k&65535]*(1-u)+values[(k+1)&65535]*u)*(1-v)+
+           (values[(k+257)&65535]*(1-u)+values[(k+258)&65535]*u)*v
+  }
+  const saturate=v=>Math.max(0,Math.min(1,v))
+  for(let i=0;i<data.length;i+=4){
+    if(!data[i+3])continue
+    const x=i/4%w/sx,y=Math.floor(i/4/w)/sy
+    const broad=noise(x/46,y/38),patch=noise(x/16,y/11),fine=noise(x/4,y/3)
+    const wear=data[i]/255+broad*.46+patch*.32+fine*.2
+    const green=saturate((.67-wear)*3.5+.18+fine*.45)
+    const light=broad*41+patch*29+fine*25+rand()*26-13
+    data[i]=Math.round(154-73*green+light)
+    data[i+1]=Math.round(123-27*green+light)
+    data[i+2]=Math.round(86-39*green+light*.7)
+    data[i+3]=255*saturate((wear-.09)*3.7)*(.93-green*.11)
+  }
+  c.putImageData(field,0,0)
+  mask.width=0
+  c.globalCompositeOperation='source-atop'
+  c.globalAlpha=.09
+  c.drawImage(ground,0,0,world.w,world.h)
+  c.globalAlpha=1
+  c.globalCompositeOperation='source-over'
+  // Low blades are scenery only. The tall, pale reeds remain the hiding spots.
+  const sunlit=['#3c431e','#69753c','#53632d','#9ca455','#819144','#b5b665']
+  const shaded=['#343c20','#515e32','#495a2d','#78894a','#67773d','#929d53']
+  for(let i=0;i<129000;i++){
+    const x=rand()*world.w,y=rand()*world.h
+    const k=4*(Math.floor(y*sy)*w+Math.floor(x*sx))
+    if(data[k+3]<70)continue
+    const moss=saturate((31-data[k]+data[k+1])/46)
+    const cluster=saturate(.78+noise(x/52,y/32)*1.45)
+    if(rand()>.04+cluster*(.11+.92*moss)){
+      const r=.4+rand()**3*2.6
+      c.fillStyle=rand()<.84?'#503b2677':'#ead0a7a6'
+      c.beginPath();c.ellipse(x,y,r,r*.55,rand()-.5,0,Math.PI*2);c.fill()
+      continue
+    }
+    const size=(3+rand()*4)*(.66+.85*moss)
+    const count=2+Math.floor(rand()*4)
+    const sun=noise(x/43,y/32)>.08
+    for(let j=0;j<count;j++){
+      const u=x+(rand()-.5)*size*2.6,v=y+(rand()-.5)*size
+      const height=size*(.6+rand()*.7)
+      c.fillStyle='#29290e55'
+      c.beginPath();c.ellipse(u+1,v,height*.8,height*.26,-.1,0,Math.PI*2);c.fill()
+      for(let blade=0;blade<6;blade++){
+        const lean=(blade/5-.5)*height*2
+        const top=v-height*(.55+rand()*.65)+Math.abs(lean)*.4
+        c.fillStyle=(sun?sunlit:shaded)[blade]
+        c.beginPath()
+        c.moveTo(u-1,v)
+        c.quadraticCurveTo(u+lean*.32-1,top, u+lean,top)
+        c.quadraticCurveTo(u+lean*.32+1,top+1,u+.6,v)
+        c.fill()
+      }
+    }
+  }
+}
+
 // Layer fine grit over broader mottling, then fade the earth into the verges.
 function paintDirtTrails(ground){
   const layer=document.createElement('canvas')
@@ -156,76 +237,7 @@ function paintDirtTrails(ground){
   const sx=ground.width/world.w,sy=ground.height/world.h
   c.scale(sx,sy)
   c.lineCap=c.lineJoin='round'
-  const patch=document.createElement('canvas')
-  patch.width=patch.height=384
-  const p=patch.getContext('2d')
-  p.fillStyle='#a97954'
-  p.fillRect(0,0,384,384)
-  const seed=n=>Math.abs(Math.sin(n*17.378)*17127.3)%1
-  for(const size of [8,32,128,384]){
-    const field=document.createElement('canvas')
-    field.width=field.height=size
-    const f=field.getContext('2d'),noise=f.createImageData(size,size)
-    for(let i=0;i<size*size;i++){
-      const value=seed(i+size*349)*210
-      noise.data.set([value+42,value+18,value-12,255],i*4)
-    }
-    f.putImageData(noise,0,0)
-    p.globalAlpha=size===384 ? .18 : .27
-    p.drawImage(field,0,0,384,384)
-  }
-  p.globalAlpha=1
-  for(let i=0;i<1250;i++){
-    const x=seed(5*i)*384,y=seed(5*i+1)*384
-    const r=.4+seed(5*i+2)**5*3.2
-    p.fillStyle=i%7?'#50351f50':'#ffdda982'
-    p.beginPath();p.ellipse(x,y,r,r*.52,seed(5*i+3)*2,0,2*Math.PI);p.fill()
-  }
-  const soil=c.createPattern(patch,'repeat')
-  soil.setTransform(new DOMMatrix().scale(1/sx,1/sy))
-  c.lineWidth=94;c.strokeStyle=soil;c.stroke(roads.paths)
-  c.globalCompositeOperation='source-atop'
-  c.globalAlpha=.13;c.drawImage(ground,0,0,world.w,world.h)
-  c.globalAlpha=1
-  // Irregular soft borders and patches of worn earth in the center.
-  for(let i=0;i<6;i++){
-    c.lineWidth=84-i*10
-    c.strokeStyle=i<2?'#332a1728':'#ffcd8220'
-    c.stroke(roads.paths)
-  }
-  const edge=document.createElement('canvas')
-  edge.width=layer.width;edge.height=layer.height
-  const e=edge.getContext('2d')
-  e.scale(sx,sy)
-  e.lineCap=e.lineJoin='round'
-  e.strokeStyle='#000'
-  for(let i=0;i<10;i++){
-    e.globalAlpha=.08+i*.018
-    e.lineWidth=88-i*4
-    e.stroke(roads.paths)
-  }
-  e.lineWidth=46;e.globalAlpha=1;e.stroke(roads.paths)
-  // Scatter leaves, soil clumps and tiny stones around the worn center.
-  const cover=document.createElement('canvas')
-  cover.width=layer.width;cover.height=layer.height
-  const verge=cover.getContext('2d')
-  verge.scale(sx,sy)
-  const palette=['#827344','#b9ae80','#776344','#696036','#9c8b58','#4f502b','#e4b495']
-  for(let i=0;i<58000;i++){
-    const x=seed(i+1)*world.w,y=seed(i+50013)*world.h
-    const r=1.3+seed(i+918)*4.8
-    verge.fillStyle=palette[i%palette.length]
-    verge.beginPath();verge.ellipse(x,y,r,r*.45,seed(i+230)*3,0,Math.PI*2);verge.fill()
-    verge.fillStyle='#3b2b1959';verge.fillRect(x-1,y+1,r,1)
-  }
-  verge.globalCompositeOperation='destination-out'
-  verge.lineJoin=verge.lineCap='round'
-  verge.lineWidth=43;verge.globalAlpha=.92;verge.stroke(roads.paths)
-  c.drawImage(cover,0,0,world.w,world.h)
-  cover.width=0
-  c.globalCompositeOperation='destination-in'
-  c.drawImage(edge,0,0,world.w,world.h)
-  edge.width=0
+  dressTrail(c,layer,sx,sy,ground)
   preserveCurbs(c)
   c.globalCompositeOperation='destination-out'
   c.strokeStyle='#000'
