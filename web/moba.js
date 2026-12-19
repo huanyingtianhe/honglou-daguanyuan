@@ -5,8 +5,8 @@ const map = new Image(), sprites = new Image()
 const castSheet=new Image(),diagonal=new Image()
 castSheet.src='assets/moba-cast.png'
 diagonal.src='assets/moba-diagonal.png'
-const terraces=new Image()
-terraces.src='assets/moba-pavilions.png'
+const beasts=new Image()
+beasts.src='assets/moba-dragons.png'
 const strongholds=new Image()
 strongholds.src='assets/moba-strongholds.png'
 map.src = 'assets/moba-garden.png'
@@ -29,18 +29,18 @@ let clockPosition=.5
 const terrain=(x,y)=>point(x*2,y*2)
 // Trace the three paving centerlines in native map pixels, including the stair landings.
 const mapPointFromArt=([x,y])=>point(x*world.w/1670,y*world.h/941)
-const blueBase=[114,806],redBase=[1499,96]
+const blueBase=[151,790],redBase=[1512,92]
 const fords=[[205,121],[830,465],[1437,802]]
-const landings=[[[130,715],[271,754],[286,834]],[[1364,77],[1383,180],[1530,199]]]
+const landings=[[[130,715],[273,755],[288,838]],[[1361,85],[1386,177],[1532,194]]]
 const routes=[
-  [blueBase,landings[0][0],[128,679],[115,628],[99,582],[98,550],[109,510],[139,473],[163,440],[172,406],[164,372],[142,336],[124,302],[122,265],[134,218],[163,168],fords[0],
-    [270,108],[338,90],[407,92],[494,102],[558,90],[635,66],[699,61],[783,68],[880,90],[965,112],[1048,122],[1115,111],[1190,84],[1246,65],[1317,73],landings[1][0],redBase],
-  [blueBase,landings[0][1],[324,727],[713,524],fords[1],[925,417],[1346,208],landings[1][1],redBase],
-  [blueBase,landings[0][2],[342,849],[415,861],[497,846],[575,826],[643,825],[722,843],[815,871],[894,882],[970,874],[1062,851],[1150,828],[1216,825],[1301,838],[1367,832],fords[2],
-    [1475,760],[1496,711],[1497,674],[1484,635],[1458,593],[1452,553],[1463,511],[1490,475],[1533,440],[1572,403],[1591,361],[1587,319],[1566,285],[1538,254],landings[1][2],redBase]
+  [blueBase,landings[0][0],[128,679],[115,628],[99,582],[98,550],[109,510],[144,473],[163,440],[172,406],[164,372],[142,336],[124,302],[122,265],[134,218],[163,168],fords[0],
+    [270,108],[338,96],[407,101],[494,102],[558,90],[635,66],[699,61],[783,68],[880,90],[965,112],[1048,122],[1115,111],[1190,84],[1246,65],[1317,73],landings[1][0],redBase],
+  [blueBase,landings[0][1],[324,735],[465,675],[658,582],[762,526],fords[1],[924,434],[1003,398],[1195,290],[1346,208],landings[1][1],redBase],
+  [blueBase,landings[0][2],[342,849],[415,861],[497,846],[575,826],[643,825],[722,843],[815,871],[894,882],[970,874],[1062,851],[1150,828],[1216,825],[1301,835],[1367,832],fords[2],
+    [1475,760],[1496,711],[1497,674],[1484,635],[1458,593],[1452,553],[1463,511],[1490,475],[1538,440],[1572,403],[1591,361],[1587,319],[1566,285],[1538,254],landings[1][2],redBase]
 ].map(path=>path.map(mapPointFromArt))
-const bushes=[[218,210],[427,155],[595,328],[665,418],[866,510],[1004,564],[1194,727],[1362,670],[375,601],[1180,320],[787,233],[799,676]].map(([x,y])=>terrain(x,y))
-const gardens=[[298,537,90,90],[947,198,101,72],[1320,367,81,70],[623,706,75,55],[481,431,87,58],[1086,435,75,47],[797,619,63,57]].map(rect=>rect.map(v=>v*2))
+const roads=gardenRoads(routes,mapPointFromArt)
+const {bushes,blocked,clearPath,pathTo}=roads
 const book=[
  ['史湘云',['醉吟','酒令伤敌并眩晕',5],['芍药眠','回血并减伤',11],['联诗','鼓舞附近友军加速攻击',15]],
  ['林黛玉',['哭','泪雨伤害周围敌人并减速',4],['守家','立即回到水晶，治疗并保护基地',18],['葬花','花雨重创周围敌人，残血额外受伤',14]],
@@ -132,7 +132,7 @@ function init(){
         tower.previous=previous
         tower.tier=tier
         tower.s=s
-        tower.artOffset=tier===2?-44:tower.y<180?0:-29
+        tower.artOffset=tier===2?-44:-37
         previous=tower
         towers.push(tower)
       }
@@ -183,7 +183,7 @@ function modal(mode){
   keys.clear()
   $('#panel h2').textContent=finished?(cores[1].hp<=0?'胜利 · 金陵归心':'战败 · 水晶失守'):mode==='help'?'对战指南':'对战暂停'
   $('#panel p').textContent=finished?'英雄击败数  '+score.join(' ∶ ')+'    用时 '+formatTime():
-    '蓝方从左下出发，依次击破一路的外塔、内塔、高地塔，再摧毁敌方水晶。\n镜头固定视距，跟随英雄。按住小地图拖动查看，松开返回。\nWASD 或点击移动，点击敌人锁定，靠近己方水晶回血。\n友军共享视野，草丛可隐身，同草可见，出手暴露 2 秒。\n点击龙发起挑战，最后一击决定归属。增益持续 45 秒。\n大龙强化兵线，小龙提升英雄伤害。空格暂停，M 键开关音效。\n\n'+book[selected][0]+'  ·  '+describe(selected)
+    '蓝方从左下出发，依次击破一路的外塔、内塔、高地塔，再摧毁敌方水晶。\n镜头固定视距，跟随英雄。按住小地图拖动查看，松开返回。\nWASD 移动，点击地面自动绕路，点击敌人锁定，靠近己方水晶回血。\n河道可自由通行，野区沿土路穿行，两侧草丛可以藏身。\n友军共享视野，草丛可隐身，同草可见，出手暴露 2 秒。\n点击龙发起挑战，最后一击决定归属。增益持续 45 秒。\n大龙强化兵线，小龙提升英雄伤害。空格暂停，M 键开关音效。\n\n'+book[selected][0]+'  ·  '+describe(selected)
   $('#resume').textContent=finished?'再战一局':state==='ready'?'知道了':'继续对战'
   $('#reset').hidden=state==='ready'
   $('#reset').textContent='返回选将'
@@ -306,41 +306,6 @@ function seen(team,u){
   const hidden=u.reveal<=clock&&grass(u)
   return units.some(a=>a.team===team&&a.hp&&dist(u,a)<=sight(a)&&(!hidden||grass(a)===hidden))
 }
-const blocked=(x,y)=>gardens.some(([cx,cy,w,h])=>((x-cx)/w)**2+((y-cy)/h)**2<1)
-function clearPath(a,b){
-  const steps=Math.ceil(dist(a,b)/6)
-  for(let i=1;i<=steps;i++){
-    const t=i/steps
-    if(blocked(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t))return false
-  }
-  return true
-}
-// Route mouse movement around garden rocks on a 40-pixel grid.
-function pathTo(to){
-  if(clearPath(player,to))return [point(to.x,to.y)]
-  const grid=p=>Math.round(p.y/40)*80+Math.round(p.x/40)
-  const start=grid(player),queue=[start],prev=new Map([[start,null]])
-  const xy=n=>point(n%80*40,Math.floor(n/80)*40)
-  let best=start
-  for(let i=0;i<queue.length;i++){
-    const n=queue[i]
-    if(dist(xy(n),to)<dist(xy(best),to))best=n
-    if(n===grid(to))break
-    for(const step of [1,-1,80,-80,81,-81,79,-79]){
-      const next=n+step,{x,y}=xy(next)
-      if(prev.has(next)||x<160||x>3040||y<120||y>1680||blocked(x,y))continue
-      prev.set(next,n);queue.push(next)
-    }
-  }
-  const path=[]
-  for(let n=best;n!==start;n=prev.get(n))path.unshift(xy(n))
-  if(!blocked(to.x,to.y))path.push(point(to.x,to.y))
-  // Skip redundant grid turns, including the last turn back from a rounded cell.
-  for(let i=path.length-2;i>=0;i--){
-    if(clearPath(i?path[i-1]:player,path[i+1]))path.splice(i,1)
-  }
-  return path
-}
 let pointer=null
 canvas.oncontextmenu=e=>e.preventDefault()
 function mapPoint(e){
@@ -348,7 +313,7 @@ function mapPoint(e){
   return point(camera.x+(e.clientX-r.left)*camera.w/r.width,camera.y+(e.clientY-r.top)*camera.h/r.height)
 }
 function destination({x,y}){
-  return point(limit(x,160,3040),limit(y,120,1680))
+  return point(limit(x,60,world.w-60),limit(y,74,world.h-52))
 }
 canvas.onpointerdown=e=>{
   if(!e.isPrimary||state!=='play'||!player.hp)return
@@ -358,11 +323,13 @@ canvas.onpointerdown=e=>{
   pointer={id:e.pointerId,x,y}
   lock=units.find(u=>{
     if(!u.team||!u.hp||!seen(0,u))return false
-    if(!u.type)return Math.abs(x-u.x)<35&&y>u.y+30-unitHeight(u)&&y<u.y+35
-    if(u.type===3||u.tier===2){
+    if(!u.type)return Math.abs(x-u.x)<35&&y>u.y-unitHeight(u)&&y<u.y+7
+    if(u.type===3)return Math.abs(x-u.x)<62&&y>u.y-125&&y<u.y+34
+    if(u.type===4)return Math.hypot((x-u.x)/(.52*unitHeight(u)),(y-u.y)/(.55*unitHeight(u)))<1
+    if(u.tier===2){
       const h=unitHeight(u)
       const center=u.y+(u.artOffset||0)
-      return Math.abs(x-u.x)<h*(u.type===3?.46:.26)&&y>center-h*.59&&y<center+h*.41
+      return Math.abs(x-u.x)<h*.26&&y>center-h*.59&&y<center+h*.41
     }
     return Math.abs(x-u.x)<[39,22,43,94,80][u.type]&&Math.abs(y-u.y-(u.artOffset||0))<[49,28,66,103,84][u.type]
   })
@@ -385,7 +352,17 @@ function move(u,p,speed,dt){
   if(!d)return
   const k=Math.min(1,speed*dt/d)
   u.x+=(p.x-u.x)*k;u.y+=(p.y-u.y)*k
-  if(u.type<2)u.walk+=dt
+  if(u.type===1)u.walk+=dt
+}
+const strideLength=62 // World distance between successive strikes of the same foot.
+// Measure displacement after collision and
+// path correction so a blocked hero never walks in place.
+function recordStride(u,x,y){
+  const dx=u.x-x,dy=u.y-y,d=Math.hypot(dx,dy)
+  if(d<=.01)return
+  face(u,dx,dy)
+  u.walk=(u.walk+d/strideLength)%1
+  u.movedAt=clock
 }
 function control(dt){
   const p=player
@@ -394,27 +371,42 @@ function control(dt){
   if(dx||dy){
     goal=lock=null
     const step=pace.hero*dt/Math.hypot(dx,dy)
-    const x=limit(p.x+dx*step,160,3040),y=limit(p.y+dy*step,120,1680)
-    if(!blocked(x,p.y))p.x=x
-    if(!blocked(p.x,y))p.y=y
-    p.walk+=dt
+    const x=p.x+dx*step,y=p.y+dy*step
+    if(clearPath(p,{x,y})){p.x=x;p.y=y}
+    else if(dx&&clearPath(p,{x,y:p.y}))p.x=x
+    else if(dy&&clearPath(p,{x:p.x,y}))p.y=y
   }else{
-    if(lock&&dist(p,lock)<158)return
+    if(lock&&attackDistance(p,lock)<158)return
     if(lock&&(!goal?.length||dist(goal.at(-1),lock)>45))goal=pathTo(lock)
-    if(goal?.length){
-      let remaining=pace.hero*dt
-      while(goal.length&&remaining>0){
-        const d=dist(p,goal[0])
-        if(d>remaining){move(p,goal[0],pace.hero,remaining/pace.hero);break}
-        p.walk+=d/pace.hero
-        Object.assign(p,goal.shift())
-        remaining-=d
-      }
-    }
+    if(goal?.length)followPath(p,goal,pace.hero*dt)
   }
 }
+function followPath(u,path,remaining){
+  while(path.length&&remaining>0){
+    const d=dist(u,path[0])
+    const k=d?Math.min(1,remaining/d):1
+    const next=k===1?path[0]:point(u.x+(path[0].x-u.x)*k,u.y+(path[0].y-u.y)*k)
+    if(!clearPath(u,next)){path.length=0;return}
+    u.x=next.x;u.y=next.y
+    if(k<1)return
+    path.shift()
+    remaining-=d
+  }
+}
+function takeDetour(u,target,dt){
+  if(u.detourTarget!==target||!u.detour?.length){
+    u.detourTarget=target
+    u.detour=pathTo(target,u)
+  }
+  followPath(u,u.detour,pace.bot*dt)
+}
+// A dragon occupies its pool. Melee range begins at the near edge.
+function attackDistance(a,b){
+  const dragon=a.type===4?a:b.type===4?b:null
+  return dist(a,b)-(dragon?(dragon.lane?122:96):0)
+}
 function enemies(u,range){
-  return units.filter(v=>v.hp&&v.team!==u.team&&dist(u,v)<=range&&vulnerable(v)&&
+  return units.filter(v=>v.hp&&v.team!==u.team&&attackDistance(u,v)<=range&&vulnerable(v)&&
     (v.type!==4||u.focus===v||(u===player&&lock===v))&&seen(u.team,v))
     .sort((a,b)=>dist(u,a)-dist(u,b))
 }
@@ -512,6 +504,7 @@ function cast(u,i){
     case 3: targets.forEach(v=>{hit(v,105);v.slow=clock+2.5});break
     case 4:
       if(u===player)goal=lock=null
+      u.detour=u.detourTarget=u.returnTo=null
       u.s=u.team?lengths[u.lane]-70:70
       Object.assign(u,along(u.lane,u.s));heal(u,300);guard[u.team]=clock+7
       break
@@ -540,9 +533,15 @@ function advance(u,dt){
   const approaching=u.team?u.s>crossings[u.lane]:u.s<crossings[u.lane]
   const speed=u.type?(approaching?marchSpeed(u.team,u.lane):pace.soldier):pace.bot
   const next=along(u.lane,u.s,u.offset)
-  if(dist(u,next)>4){move(u,next,speed,dt);return}
+  if(dist(u,next)>4){
+    if(u.type)move(u,next,speed,dt)
+    else takeDetour(u,u.returnTo??=next,dt)
+    return
+  }
+  if(!u.type)u.detour=u.detourTarget=u.returnTo=null
   u.s=limit(u.s+(u.team?-1:1)*speed*dt,0,lengths[u.lane])
-  Object.assign(u,along(u.lane,u.s,u.offset));u.walk+=dt
+  Object.assign(u,along(u.lane,u.s,u.offset))
+  if(u.type===1)u.walk+=dt
 }
 function tick(dt){
   clock+=dt
@@ -559,6 +558,7 @@ function tick(dt){
       if((!u.type||u.type===4)&&(u.revive-=dt)<=0){
         u.hp=u.max;u.aggro=u.focus=null
         if(!u.type){
+          u.detour=u.detourTarget=u.returnTo=null
           u.s=u.team?lengths[u.lane]-82:82
           Object.assign(u,along(u.lane,u.s))
         }
@@ -568,7 +568,7 @@ function tick(dt){
     u.delay-=dt;u.flash-=dt
     if(u.type===4){
       if(u.last+5<clock){u.hp=Math.min(u.max,u.hp+110*dt);u.aggro=null}
-      if(u.aggro?.hp&&dist(u,u.aggro)<255&&u.delay<=0){
+      if(u.aggro?.hp&&attackDistance(u,u.aggro)<255&&u.delay<=0){
         fire(u,u.aggro,u.lane?46:54);u.delay=1.1
       }
       continue
@@ -582,10 +582,7 @@ function tick(dt){
     if(u===player){
       const {x,y}=u
       control(step)
-      if(dist(u,{x,y})>.01){
-        face(u,u.x-x,u.y-y)
-        u.movedAt=clock
-      }
+      recordStride(u,x,y)
     }
     // Side heroes periodically leave their own lane to contest a nearby pit.
     if(!u.type&&u!==player&&u.lane!==1){
@@ -610,7 +607,7 @@ function tick(dt){
       }
     }else if(u!==player&&u.type<2){
       const beforeX=u.x,beforeY=u.y
-      if(u.focus)move(u,u.focus,pace.bot,step)
+      if(u.focus)takeDetour(u,u.focus,step)
       else if(!u.type){
         const fromBase=u.team?lengths[u.lane]-u.s:u.s
         const ownTower=towers.find(t=>t.team===u.team&&t.lane===u.lane&&t.tier===0)
@@ -621,10 +618,7 @@ function tick(dt){
         const tower=towers.find(t=>t.hp&&t.team!==u.team&&dist(t,u)<207)
         if(!tower||units.some(v=>v.hp&&v.team===u.team&&v.type===1&&dist(tower,v)<191))advance(u,step)
       }else advance(u,step)
-      if(!u.type&&Math.hypot(u.x-beforeX,u.y-beforeY)>.01){
-        face(u,u.x-beforeX,u.y-beforeY)
-        u.movedAt=clock
-      }
+      if(!u.type)recordStride(u,beforeX,beforeY)
     }
   }
   shots=shots.filter(s=>{
@@ -677,11 +671,11 @@ function drawUnit(u){
   const {x,y,type,team}=u
   const dragon=type===4
   const h=unitHeight(u)
-  const bob=type===1?Math.sin(u.walk*16)*3:dragon?Math.sin(sceneTime*3)*3:0
+  const bob=type===1?Math.sin(u.walk*16)*3:dragon&&!reducedMotion.matches?Math.sin(sceneTime*2)*2:0
   ctx.save()
-  ctx.translate(x,y+(u.artOffset||0))
+  ctx.translate(x,y+(type?u.artOffset||0:-28))
   ctx.save()
-  ctx.translate(h*.18,h*.37)
+  ctx.translate(type===3?0:h*.18,type===3?0:h*.37)
   ctx.rotate(.31)
   ctx.scale(1,.36)
   const shade=ctx.createRadialGradient(0,0,0,0,0,h*.66)
@@ -690,7 +684,8 @@ function drawUnit(u){
   ctx.fillStyle=shade
   ctx.fillRect(-h,-h,h*2,h*2)
   ctx.restore()
-  ellipse(0,h*.32,h*.42,h*.11,type<2?'#07102366':'#07102338',true)
+  if(type===2||type===1)ellipse(0,h*.32,h*.42,h*.11,type===1?'#07102366':'#07102338',true)
+  else if(!type)ellipse(0,30,19,5,'#261b17a8',true)
   ctx.lineWidth=3
   if(u===player||u===lock)ellipse(0,28,h*.55,17,u===player?'#f7e6ae':'#ff8c78')
   if(u===player){
@@ -702,56 +697,51 @@ function drawUnit(u){
     ctx.beginPath();ctx.moveTo(58,0);ctx.lineTo(41,-10);ctx.lineTo(41,10);ctx.fill()
     ctx.restore()
   }
-  if(type===3&&!vulnerable(u))paintWard(u,h)
+  if(type===3&&!vulnerable(u))paintWard(u)
   if(u.armor>clock||type===3&&guard[team]>clock)ellipse(0,0,h*.65,h*.65,'#ffdd89')
   if(u.flash>0)ctx.filter='brightness(1.6)'
   if(type===3){
-    const size=terraces.naturalHeight
-    ctx.drawImage(art.get(terraces),team*size,0,size,size,-h/2,-h*.59,h,h)
+    paintCrystal(u)
   }else if(u.tier===2){
     const w=strongholds.naturalWidth/2
     ctx.drawImage(art.get(strongholds),team*w,618,w,636,-h/2,-h*.59,h,h)
   }
-  else if(dragon)ctx.drawImage(art.get(wild),u.lane*724,0,724,724,-h/2,-h*.53+bob,h,h)
+  else if(dragon)paintDragon(u,h,bob)
   else if(!type)paintHero(u,h)
   else{
     const crop=crops[team][type],w=h*crop[2]/crop[3]
     ctx.drawImage(art.get(sprites),...crop,-w/2,-h*.6+bob,w,h)
   }
   ctx.filter='none'
-  if(type===3||type===2)paintAura(u,h)
+  if(type===2)paintAura(u,h)
   ctx.restore()
 }
 function drawBadge(u,reserved){
   const {x,y,type,team}=u,dragon=type===4,h=unitHeight(u)
+  const enemyHero=type===0&&team!==player.team
   const bar=u.tier===2?94:[76,32,77,162,98][type]
-  let by=type===0?20-h:-h*.6-10+(u.artOffset||0)
-  let shift=0
+  let by=type===0?-8-h:-h*.6-10+(u.artOffset||0)
   if(u.tier===2){
-    if(u.lane===2){by=team?-36:53;shift=team?111:-54}
-    if(u.lane===0){by=-41;shift=-108}
-    const localX=x-camera.x
-    if(localX<0||localX>camera.w)return
-    if(localX+shift<70)shift=110
-    if(localX+shift>camera.w-55)shift=-110
-    if(y+by-camera.y>camera.h-12)by=-41
-    reserved.push({x:x+shift,y:y+by,w:118})
+    by=-124
+    reserved.push({x,y:y+by,w:118})
   }
   if(type===3){
-    if(!team)by=124
+    by=team?-138:95
     reserved.push({x,y:y+by,w:168})
   }
   if(!type||dragon){
     const scale=limit(camera.h/960,1,1.45)
     const w=(dragon?118:grass(u)?138:90)*scale
-    const underClock=!dragon&&y+by-camera.y<100&&Math.abs((x-camera.x)/camera.w-clockPosition)<.1
-    if(underClock)by=h*.48+32
-    const overlap=()=>reserved.some(other=>Math.abs(x-other.x)<(w+other.w)/2&&Math.abs(y+by-other.y)<34*scale)
-    for(let i=0;i<4&&overlap();i++)by+=(underClock?1:-1)*34*scale
+    if(!enemyHero){
+      const underClock=!dragon&&y+by-camera.y<100&&Math.abs((x-camera.x)/camera.w-clockPosition)<.1
+      if(underClock)by=h*.48+32
+      const overlap=()=>reserved.some(other=>Math.abs(x-other.x)<(w+other.w)/2&&Math.abs(y+by-other.y)<34*scale)
+      for(let i=0;i<4&&overlap();i++)by+=(underClock?1:-1)*34*scale
+    }
     reserved.push({x,y:y+by,w})
   }
   ctx.save()
-  ctx.translate(x+shift,y)
+  ctx.translate(x,y)
   ctx.fillStyle='#31261d';ctx.fillRect(-bar/2-2,by-2,bar+4,type===1?7:10)
   ctx.fillStyle=u===player?'#afdf91':colors[team]
   const scouted=state==='ready'||!team||units.some(a=>!a.team&&a.hp&&dist(a,u)<=sight(a))
@@ -763,7 +753,7 @@ function drawBadge(u,reserved){
   if(!type||dragon){
     const stealth=u===player&&grass(u)?u.reveal>clock?' · 暴露':seen(1,u)?' · 被发现':' · 隐蔽':''
     const text=dragon?(u.lane?'小龙 · 赤焰':'大龙 · 紫霄'):(u===player?'▼ ':'')+book[u.id][0]+stealth
-    label(text,0,by+y<28?h*.49+13:by-6,u===player?'#dbffbf':dragon?'#ffe3a6':'white')
+    label(text,0,!enemyHero&&by+y<28?h*.49+13:by-6,u===player?'#dbffbf':dragon?'#ffe3a6':'white')
     if(u.stun>clock||u.root>clock||u.slow>clock)label(u.stun>clock?'眩晕':u.root>clock?'定身':'减速',0,43,'#ffe89e',14)
   }
   ctx.restore()
@@ -816,6 +806,9 @@ function drawMini(){
   radar.fillRect(0,0,mini.width,mini.height)
   radar.save()
   radar.scale(scale,scale)
+  radar.strokeStyle='#f4dfa975'
+  radar.lineWidth=22
+  radar.stroke(roads.paths)
   radar.strokeStyle='#e8e2bd80'
   radar.lineWidth=40
   for(const lane of routes){
@@ -889,7 +882,7 @@ for(const event of ['wheel','gesturestart','gesturechange']){
   },{passive:false})
 }
 function render(){
-  if(!last && art.size<4)return
+  if(!last && art.size<3)return
   const sx=canvas.width/camera.w,sy=canvas.height/camera.h
   const focus=inspection||player
   camera.x=limit(Math.round((focus.x-camera.w/2)*sx)/sx,0,world.w-camera.w)
@@ -952,9 +945,14 @@ init()
 resizeArena()
 window.addEventListener('resize',resizeArena)
 async function boot(){
-  await Promise.all([map,sprites,wild,strongholds,terraces,castSheet,diagonal].map(image=>image.decode()))
+  await Promise.all([map,sprites,wild,strongholds,beasts,castSheet,diagonal].map(image=>image.decode()))
+  terrainLayer=document.createElement('canvas')
+  terrainLayer.width=map.naturalWidth
+  terrainLayer.height=map.naturalHeight
+  terrainLayer.getContext('2d').drawImage(map,0,0)
+  paintDirtTrails(terrainLayer)
   prepareTerrain().catch(error=>console.warn('高清地图加载失败，使用基础地图',error))
-  const assets=[terraces,strongholds,sprites,wild]
+  const assets=[strongholds,sprites,wild]
   await Promise.all(assets.map(cacheSprite))
   render()
   requestAnimationFrame(frame)

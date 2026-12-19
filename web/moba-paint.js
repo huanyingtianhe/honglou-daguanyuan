@@ -1,6 +1,6 @@
 // The scenery and particles share world coordinates with the lane and vision simulation.
 const lamps=[[708,168],[794,151],[925,231],[1074,259],[875,331],[1163,445],[1453,380],[1372,587],[896,658],[728,741],[442,603],[300,448],[314,340]]
-const unitHeight=u=>u.tier===2?128:u.type===4?(u.lane?137:169):[91,43,118,231][u.type]
+const unitHeight=u=>u.tier===2?128:u.type===4?(u.lane?166:212):[91,43,118,146][u.type]
 const onScreen=(x,y,r)=>x>=camera.x-r&&x<=camera.x+camera.w+r&&y>=camera.y-r&&y<=camera.y+camera.h+r
 const cycle=n=>n-Math.floor(n)
 const driftSeed=n=>cycle(Math.sin(n*131.19+4.7)*857.718)
@@ -69,6 +69,7 @@ async function prepareTerrain(){
     if(y)feather(0,59*sy)
     brush.drawImage(tile,x,y)
   }
+  paintDirtTrails(atlas)
   terrainLayer=atlas
   previousState=null
 }
@@ -144,7 +145,7 @@ function paintGarden(){
       const t=sceneTime*.36+i*.73,phase=cycle(t)
       const x=driftSeed(i)*world.w+phase*85
       const y=x*.5625+(driftSeed(i+101)-.5)*75
-      if(!onScreen(x,y,50))continue
+      if(!onScreen(x,y,50)||!roads.inRiver(x,y))continue
       const strength=Math.sin(phase*Math.PI)
       ctx.globalAlpha=strength*(.2+driftSeed(i+3)*.54)
       ctx.strokeStyle='#fff0bd';ctx.lineWidth=1+strength
@@ -157,7 +158,7 @@ function paintGarden(){
   for(const t of towers){
     if(!onScreen(t.x,t.y,90))continue
     ctx.save()
-    ctx.translate(t.x,t.y+t.artOffset+(t.tier===2?44:37))
+    ctx.translate(t.x,t.y)
     ctx.scale(t.tier===2?.76:1,t.tier===2?.42:.54)
     ellipse(0,0,53,53,'#382a20ad',true)
     const stone=ctx.createLinearGradient(-30,-50,20,45)
@@ -179,7 +180,7 @@ function paintGarden(){
 function paintGrass(b,front){
   ctx.save()
   ctx.translate(b.x,b.y)
-  const inWater=Math.abs(b.y-b.x*.5625)<94
+  const inWater=roads.inRiver(b.x,b.y)
   const reeds=art.get(wild)||wild
   if(!front){
     ctx.save()
@@ -244,11 +245,10 @@ function paintLock(x,y){
   ctx.fillRect(-5,-2,10,8)
   ctx.restore()
 }
-function paintWard(u,h){
+function paintWard(u){
   const color=colors[u.team]
   const t=reducedMotion.matches?0:sceneTime
   ctx.save()
-  ctx.translate(0,h*.15)
   ctx.scale(1,.57)
   ctx.lineWidth=2
   ellipse(0,0,148,148,color+'99')
@@ -263,19 +263,133 @@ function paintWard(u,h){
   }
   ctx.restore()
 }
+function paintCrystal(u){
+  const red=u.team===1
+  const tint=red?'#ff775c':'#61ebfa'
+  const t=reducedMotion.matches?0:sceneTime
+  ctx.save()
+  ellipse(0,1,49,15,'#3823198a',true)
+  ctx.lineWidth=1.6
+  ellipse(0,0,50,16,'#f7df9d')
+  light(0,-6,68,tint+'99')
+  ctx.translate(0,-64+3*Math.sin(t*1.9))
+  light(0,0,97,tint+'77')
+  // Hexagonal cut with two rings of facets and a bright central inclusion.
+  const facets=red?['#842137','#d43537','#ff7252','#ffb270','#ffdfad','#fff9df']:
+    ['#164c73','#12799a','#18bdd0','#81eff6','#c4fff4','#fffde2']
+  const top=[0,-57],tip=[0,54]
+  const shoulder=[[-39,-12],[-20,-1],[11,3],[39,-12]]
+  const lower=[[-29,18],[-12,23],[8,26],[29,18]]
+  function face(points,start,end){
+    const g=ctx.createLinearGradient(-8,-40,12,40)
+    g.addColorStop(0,facets[start]);g.addColorStop(1,facets[end])
+    ctx.beginPath()
+    for(const [x,y] of points)ctx.lineTo(x,y)
+    ctx.closePath();ctx.fillStyle=g;ctx.fill()
+    ctx.strokeStyle='#fff3be9c';ctx.lineWidth=1;ctx.stroke()
+  }
+  for(let i=0;i<3;i++){
+    const a=shoulder[i],b=shoulder[i+1],c=lower[i+1],d=lower[i]
+    face([top,a,b],[3,5,1][i],[0,2,0][i])
+    face([a,b,d],[4,1,5][i],[2,4,1][i])
+    face([b,c,d],[0,3,1][i],[4,5,2][i])
+    face([d,c,tip],[0,1,0][i],[2,4,1][i])
+  }
+  ctx.globalCompositeOperation='screen'
+  light(-3,1,30+4*Math.cos(2*t),'#fffbd8ec')
+  face([[0,-20],[8,0],[0,21],[-8,0]],5,4)
+  for(let i=0;i<12;i++){
+    const f=cycle(t*.28+i*.618)
+    ctx.globalAlpha=Math.sin(Math.PI*f)
+    ellipse(52*Math.cos(i*3.9+t*.45),45-103*f,1.4,2.5,'#fff4c2',true)
+  }
+  ctx.restore()
+}
+function paintDragon(u,h,bob){
+  const large=!u.lane
+  const half=beasts.naturalWidth/2
+  const sx=large?0:half*1.16,sy=large?0:beasts.naturalHeight*.21
+  const sw=large?half:half*.84,sh=beasts.naturalHeight-sy
+  const w=h*sw/sh
+  const t=reducedMotion.matches?0:sceneTime
+  ctx.save()
+  ctx.translate(0,h*.35)
+  ctx.save()
+  ctx.scale(1,.37)
+  light(0,0,w*.63,'#141d1ce0')
+  ctx.restore()
+  for(let i=0;i<3;i++){
+    const f=cycle(t*.41+i/3)
+    ctx.lineWidth=1.9
+    ctx.globalAlpha=(1-f)*.56
+    ellipse(0,0,w*(.43+f*.24),h*(.13+f*.13),'#fff3c6')
+  }
+  ctx.globalAlpha=1
+  ctx.translate(0,-h*.35)
+  ctx.drawImage(beasts,sx,sy,sw,sh,-w/2,-h*.54+bob,w,h)
+  ctx.lineWidth=1.7
+  for(let i=0;i<9;i++){
+    const a=.45+i*.27
+    ctx.strokeStyle='#f9edceab'
+    ctx.beginPath()
+    ctx.ellipse(0,h*.32,w*.5,h*.15,0,a,a+.07+.04*Math.sin(t*2+i))
+    ctx.stroke()
+  }
+  ctx.restore()
+}
 function paintAura(u,h){
-  const color=colors[u.team]
-  const y=u.type===3?-h*.09:u.tier===2?-h*.52:-h*.22
+  const y=u.tier===2?-h*.52:-h*.22
   ctx.save()
   ctx.globalCompositeOperation='screen'
-  light(0,y,h*((u.tier===2?.16:.27)+.035*Math.sin(sceneTime*2.75+u.x)),color+'86')
-  if(u.type===3){
-    for(let i=0;i<14;i++){
-      const p=cycle(sceneTime*.32+i*.618)
-      ctx.globalAlpha=Math.sin(p*Math.PI)
-      ellipse(47*Math.sin(i*2+sceneTime),38-p*82,1.8,2.6,'#fff6b1',true)
-    }
+  light(0,y,h*((u.tier===2?.16:.27)+.035*Math.sin(sceneTime*2.75+u.x)),colors[u.team]+'86')
+  ctx.restore()
+}
+// Keep the long robe intact. Only the tips of the shoes pass its lower edge.
+const shoeColors=['#985947','#6b5140','#97644a','#463323','#532f23','#513827']
+function paintStride(u,h,strength=1){
+  const a=u.facing*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a)
+  const phase=u.walk*2*Math.PI
+  const step=Math.cos(phase)*strength
+  const lift=Math.sin(phase)*strength
+  const diagonalView=u.facing%2
+  const hem=diagonalView ? 20 : 24
+  for(const side of [-1,1]){
+    const x=side*(dx*step*6.1-dy*3.4)
+    const y=30+side*(dy*step*2.1+dx*.55)-Math.max(0,side*lift)*2.4
+    ctx.save()
+    ctx.translate(x,y)
+    ctx.scale(dx<0?-1:1,1)
+    ellipse(.8,0,4.4,1,'#36221966',true)
+    ctx.fillStyle=shoeColors[u.id]
+    ctx.beginPath()
+    ctx.moveTo(-2.6,-6);ctx.lineTo(1.6,-6)
+    ctx.quadraticCurveTo(1.5,-3,3.4,-2.6)
+    ctx.quadraticCurveTo(6,-.3,2.3,0)
+    ctx.lineTo(-2.6,0);ctx.closePath();ctx.fill()
+    ctx.strokeStyle='#c4a67a';ctx.lineWidth=.55
+    ctx.beginPath();ctx.moveTo(-2,-.6);ctx.lineTo(3,-.6);ctx.stroke()
+    ctx.restore()
   }
+  // A single continuous fold covers both ankles, including diagonal poses.
+  const [sheet,base,cols,tops]=poses[2]
+  const scale=(base-tops[u.id])/91
+  const center=(cols[u.id]+cols[u.id+1])/2
+  const drift=lift*dx*.85
+  ctx.save()
+  ctx.translate(drift,0)
+  ctx.beginPath()
+  ctx.moveTo(-9,13);ctx.lineTo(-11,26)
+  ctx.quadraticCurveTo(0,28.5,11,26);ctx.lineTo(9,13)
+  ctx.closePath();ctx.clip()
+  ctx.drawImage(sheet,center-11*scale,base-24*scale,22*scale,16*scale,-11,13,22,16)
+  ctx.restore()
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(-40,-80);ctx.lineTo(-40,hem-7)
+  ctx.quadraticCurveTo(-14,hem+drift,0,hem)
+  ctx.quadraticCurveTo(14,hem-drift,40,hem-7)
+  ctx.lineTo(40,-80);ctx.closePath();ctx.clip()
+  drawHero(ctx,u.id,u.facing,h)
   ctx.restore()
 }
 function paintHero(u,h){
@@ -284,7 +398,7 @@ function paintHero(u,h){
   const age=clock-(u.strike?.t??-1)
   const lift=cast<.42?Math.sin(cast/.42*Math.PI):0
   const lunge=age<.23?Math.sin(age/.23*Math.PI)*8:0
-  if(Math.abs(u.y+28-u.x*.5625)<76){
+  if(roads.inRiver(u.x,u.y)){
     for(let i=0;i<2;i++){
       const f=cycle(sceneTime*(moving?1.35:.57)+i*.5)
       ctx.lineWidth=1.8
@@ -295,23 +409,16 @@ function paintHero(u,h){
   }
   ctx.save()
   if(grass(u)&&u.reveal<=clock)ctx.globalAlpha=.78
-  if(u===player){
-    ctx.shadowColor='#ffe7a4';ctx.shadowBlur=6
-  }
+
   if(lift)light(0,0,85,'#ffbbd8ad')
   if(lunge&&!moving)ctx.translate(u.strike.x*lunge,u.strike.y*lunge)
-  // Keep the feet anchored to the selection ring. Moving light marks the footfall.
-  if(moving&&!reducedMotion.matches){
-    const a=u.facing*Math.PI/4
-    for(let i=0;i<3;i++){
-      const phase=cycle(u.walk*2.2+i/3)
-      ctx.globalAlpha=(1-phase)*.6
-      ellipse(-Math.cos(a)*phase*39+5*(i-1),29-Math.sin(a)*phase*32,4,2,'#fff0c2',true)
-    }
-    ctx.globalAlpha=1
+  const settle=limit(1-(clock-(u.movedAt??-1))/.16,0,1)
+  const strength=settle*settle*(3-2*settle)
+  if(strength>0)paintStride(u,h,strength)
+  else{
+    ctx.translate(0,-lift*4)
+    drawHero(ctx,u.id,u.facing,h)
   }
-  ctx.translate(0,-lift*7)
-  drawHero(ctx,u.id,u.facing,h)
   ctx.restore()
 }
 function paintCombat(){
