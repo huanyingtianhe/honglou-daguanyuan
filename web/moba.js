@@ -43,7 +43,7 @@ const roads=gardenRoads(routes,mapPointFromArt)
 const {bushes,blocked,clearPath,pathTo}=roads
 const book=[
  ['史湘云',['醉吟','酒令伤敌并眩晕',5],['芍药眠','回血并减伤',11],['联诗','鼓舞附近友军加速攻击',15]],
- ['林黛玉',['哭','泪雨伤害周围敌人并减速',4],['守家','立即回到水晶，治疗并保护基地',18],['葬花','花雨重创周围敌人，残血额外受伤',14]],
+ ['林黛玉',['潇湘泪雨','泪雨伤害周围敌人并减速',4],['守家','立即回到水晶，治疗并保护基地',18],['葬花','花雨重创周围敌人，残血额外受伤',14]],
  ['薛宝钗',['扑蝶','飞蝶追击两名敌人',4],['冷香丸','群体回血并解除控制',10],['金锁','定身周围敌人并造成伤害',14]],
  ['贾琏',['理事','集火一名敌人并使其易伤',5],['周旋','加速并减伤',9],['调度','召集三名家丁推线',20]],
  ['贾宝玉',['摔玉','碎玉震伤周围敌人',4],['护花','为附近友军减伤',10],['太虚梦','令周围敌人陷入短暂昏睡',15]],
@@ -110,6 +110,19 @@ function spawn(){
     soldier(team,lane,team?lengths[lane]-d:d,i-1)
   }
 }
+const fountains=[point(187,1634),point(3030,112)]
+function atFountain(team,lane){
+  const p=fountains[team],offset=lane-1
+  return point(p.x+offset*78,p.y+offset*12)
+}
+function returnToFountain(u){
+  Object.assign(u,atFountain(u.team,u.lane))
+  u.detour=u.detourTarget=u.returnTo=null
+  u.s=u.team?lengths[u.lane]-110:110
+  const toward=along(u.lane,u.s)
+  face(u,toward.x-u.x,toward.y-u.y)
+}
+let selectedLane=1
 function init(){
   endInspection()
   pointer=null
@@ -119,6 +132,9 @@ function init(){
   clock=0;wave=pace.firstWave;score=[0,0];goal=lock=null;state='ready'
   const ids=[0,1,2,3,4,5]
   if(selected>=3)[ids[selected-3],ids[selected]]=[selected,selected-3]
+  const originalLane=ids.indexOf(selected)
+  ids[originalLane]=ids[selectedLane]
+  ids[selectedLane]=selected
   for(let team of [0,1]){
     cores.push(make(team,3,1,routes[1].at(team?-1:0)))
     for(let lane of [0,1,2]){
@@ -136,22 +152,17 @@ function init(){
         previous=tower
         towers.push(tower)
       }
-      const spawnAt=lane===1?559:512
-      const pos=team?lengths[lane]-spawnAt:spawnAt
-      const u=make(team,0,lane,along(lane,pos))
-      u.s=pos;u.id=ids[team*3+lane]
-      u.facing=team?4:0
+      const u=make(team,0,lane,{})
+      u.id=ids[team*3+lane]
+      returnToFountain(u)
       u.stats={kills:0,deaths:0,assists:0,farm:0,damage:0,dragons:0}
       u.attackers=new Map()
       if(u.id===selected)player=u
     }
   }
   dragons=[make(2,4,0,terrain(454,247)),make(2,4,1,terrain(1103,621))]
-  $('#start').hidden=$('#pick').hidden=false
   $('#pause').hidden=$('#board').hidden=true
-  $('#guide').hidden=false
   $('#notice').textContent=''
-  $('strong').textContent=book[selected][0]
   skills.forEach((b,i)=>{
     const [name,desc,c]=book[selected][i+1]
     b.querySelector('path').setAttribute('d',icons[kits[selected][i]])
@@ -159,7 +170,6 @@ function init(){
     b.dataset.name=name;b.title=name+' · '+desc+' · '+c+'秒'
     b.setAttribute('aria-label',b.title)
   })
-  showPortrait($('#face'),selected)
 }
 function announce(msg){
   $('#notice').textContent=msg
@@ -167,23 +177,26 @@ function announce(msg){
 }
 function start(){
   gameAudio.enable()
+  gameAudio.music(true)
   gameAudio.play('start')
   state='play'
-  $('#start').hidden=$('#pick').hidden=true
   $('#pause').hidden=false
-  $('#guide').hidden=$('#board').hidden=true
-  announce('你在'+ '上中下'[player.lane]+'路 · 按住小地图查看，松开返回')
+  $('#board').hidden=true
+  announce('从泉水出发 · 前往'+ '上中下'[player.lane]+'路')
 }
 function modal(mode){
   endInspection()
   pointer=null
   $('#board').hidden=true
   const finished=mode==='end'
-  if(state==='play')state=finished?'end':'pause'
+  if(state==='play'){
+    state=finished?'end':'pause'
+    gameAudio.music(false)
+  }
   keys.clear()
   $('#panel h2').textContent=finished?(cores[1].hp<=0?'胜利 · 金陵归心':'战败 · 水晶失守'):mode==='help'?'对战指南':'对战暂停'
   $('#panel p').textContent=finished?'英雄击败数  '+score.join(' ∶ ')+'    用时 '+formatTime():
-    '蓝方从左下出发，依次击破一路的外塔、内塔、高地塔，再摧毁敌方水晶。\n镜头固定视距，跟随英雄。按住小地图拖动查看，松开返回。\nWASD 移动，点击地面自动绕路，点击敌人锁定，靠近己方水晶回血。\n河道可自由通行，野区沿土路穿行，两侧草丛可以藏身。\n友军共享视野，草丛可隐身，同草可见，出手暴露 2 秒。\n点击龙发起挑战，最后一击决定归属。增益持续 45 秒。\n大龙强化兵线，小龙提升英雄伤害。空格暂停，M 键开关音效。\n\n'+book[selected][0]+'  ·  '+describe(selected)
+    '蓝方从左下泉水出发，依次击破一路的外塔、内塔、高地塔，再摧毁敌方水晶。\n镜头固定视距，跟随英雄。按住小地图拖动查看，松开返回。\nWASD 移动，点击地面自动绕路，点击敌人锁定，回到己方泉水或靠近水晶回血。\n河道可自由通行，野区沿土路穿行，两侧草丛可以藏身。\n友军共享视野，草丛可隐身，同草可见，出手暴露 2 秒。\n点击龙发起挑战，最后一击决定归属。增益持续 45 秒。\n大龙强化兵线，小龙提升英雄伤害。空格暂停，M 键开关全部声音。\n\n'+book[selected][0]+'  ·  '+describe(selected)
   $('#resume').textContent=finished?'再战一局':state==='ready'?'知道了':'继续对战'
   $('#reset').hidden=state==='ready'
   $('#reset').textContent='返回选将'
@@ -192,14 +205,16 @@ function modal(mode){
 function resume(){
   $('#panel').close()
   if(state==='end'){init();start()}
-  else if(state==='pause')state='play'
+  else if(state==='pause'){
+    state='play'
+    gameAudio.music(true)
+  }
 }
 $('#resume').onclick=resume
 $('#panel').oncancel=e=>{e.preventDefault();resume()}
-$('#reset').onclick=()=>{$('#panel').close();init()}
+$('#reset').onclick=()=>{$('#panel').close();init();openRoster()}
 $('#guide').onclick=()=>modal('help')
 $('#pause').onclick=()=>modal('pause')
-$('#start').onclick=start
 const specialties=['控制 · 鼓舞','消耗 · 爆发','治疗 · 控制','调度 · 推线','保护 · 控制','强攻 · 续航']
 // Use the same portrait sheets and crops as the main story.
 const portraits=[
@@ -212,12 +227,22 @@ function showPortrait(el,id){
   el.style.backgroundSize=x==null?'cover':'300% 200%'
   el.style.backgroundPosition=x==null?'center top':x+'% '+y+'%'
 }
-let preview
+const rosterLanes=$('#heading .lanes')
+function markLane(group,lane){
+  Array.from(group.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===lane)))
+}
+let preview,previewLane
+Array.from(rosterLanes.children).forEach((button,lane)=>{
+  button.onclick=()=>{
+    previewLane=lane
+    markLane(rosterLanes,lane)
+  }
+})
 function previewHero(id){
   preview=id
   const [name,...moves]=book[id]
   $('#identity').textContent=name
-  $('#specialty').textContent='上中下'[id%3]+'路　 /　'+specialties[id]
+  $('#specialty').textContent=specialties[id]
   showPortrait($('#portrait'),id)
   $('#abilities').replaceChildren(...moves.map(([title,detail,seconds],i)=>{
     const row=document.createElement('div')
@@ -227,7 +252,9 @@ function previewHero(id){
   }))
   Array.from($('#choices').children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===id)))
 }
-$('#pick').onclick=()=>{
+function openRoster(){
+  gameAudio.enable()
+  gameAudio.music(true)
   $('#choices').replaceChildren(...book.map(([name],id)=>{
     const b=document.createElement('button')
     b.innerHTML='<span></span>'+name
@@ -235,16 +262,25 @@ $('#pick').onclick=()=>{
     b.onclick=()=>previewHero(id)
     return b
   }))
+  previewLane=selectedLane
+  markLane(rosterLanes,previewLane)
   previewHero(selected)
   $('#roster').showModal()
 }
+// A browser may defer audio until the first interaction with the roster.
+$('#roster').addEventListener('click',gameAudio.enable)
+$('#roster').addEventListener('keydown',gameAudio.enable)
 $('#confirm').onclick=()=>{
   selected=preview
+  selectedLane=previewLane
   $('#roster').close()
   init()
+  start()
   render()
+  cancelAnimationFrame(frameId)
+  frameId=requestAnimationFrame(frame)
 }
-$('#back').onclick=()=>$('#roster').close()
+$('#roster').oncancel=e=>e.preventDefault()
 function updateBoard(){
   const teams=[0,1].map(team=>{
     const side=units.filter(u=>u.team===team&&!u.type)
@@ -277,11 +313,10 @@ window.onkeydown=e=>{
     if(!e.repeat)showBoard(true)
     return
   }
-  if(e.repeat||$('#roster').open)return
+  if(e.repeat||($('#roster').open&&!$('#panel').open))return
   if(e.code==='Space'){
     e.preventDefault()
     if($('#panel').open)resume()
-    else if(state==='ready')start()
     else modal('pause')
     return
   }
@@ -355,13 +390,23 @@ function move(u,p,speed,dt){
   if(u.type===1)u.walk+=dt
 }
 const strideLength=62 // World distance between successive strikes of the same foot.
+const footpath=document.createElement('canvas').getContext('2d')
+footpath.lineWidth=48
+footpath.lineJoin=footpath.lineCap='round'
+function footing(u){
+  if(roads.inRiver(u.x,u.y))return 'water'
+  if(grass(u))return 'grass'
+  return footpath.isPointInStroke(roads.paths,u.x,u.y)?'soil':'stone'
+}
 // Measure displacement after collision and
 // path correction so a blocked hero never walks in place.
 function recordStride(u,x,y){
   const dx=u.x-x,dy=u.y-y,d=Math.hypot(dx,dy)
   if(d<=.01)return
   face(u,dx,dy)
+  const previousFoot=u.walk<.5
   u.walk=(u.walk+d/strideLength)%1
+  if(u===player&&previousFoot!==(u.walk<.5))gameAudio.step(footing(u),previousFoot)
   u.movedAt=clock
 }
 function control(dt){
@@ -400,8 +445,14 @@ function takeDetour(u,target,dt){
   }
   followPath(u,u.detour,pace.bot*dt)
 }
-// A dragon occupies its pool. Melee range begins at the near edge.
+// Project tower range onto the ground plane while preserving its footprint area.
+const towerRange=191, towerScale=Math.sqrt(.6)
+function towerDistance(t,p){
+  return Math.hypot((p.x-t.x)*towerScale,(p.y-t.y)/towerScale)
+}
 function attackDistance(a,b){
+  if(a.type===2)return towerDistance(a,b)
+  // A dragon occupies its pool. Melee range begins at the near edge.
   const dragon=a.type===4?a:b.type===4?b:null
   return dist(a,b)-(dragon?(dragon.lane?122:96):0)
 }
@@ -410,8 +461,8 @@ function enemies(u,range){
     (v.type!==4||u.focus===v||(u===player&&lock===v))&&seen(u.team,v))
     .sort((a,b)=>dist(u,a)-dist(u,b))
 }
-function ring(u,color,radius,label=''){
-  effects.push({x:u.x,y:u.y,color,radius,label,time:.65,source:u})
+function ring(u,color,radius,label='',skill,center=u){
+  effects.push({x:center.x,y:center.y,color,radius,label,time:.65,source:u,skill})
 }
 function damage(u,n,owner){
   if(!u.hp||state!=='play'||!vulnerable(u))return
@@ -474,13 +525,13 @@ function face(u,dx,dy){
   if(Math.hypot(dx,dy)<.01)return
   u.facing=(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8
 }
-function fire(u,target,n,color=colors[u.team]){
-  if(u===player)gameAudio.play('shot')
+function fire(u,target,n,color=colors[u.team],butterfly=false){
+  if(u===player&&!butterfly)gameAudio.play('shot')
   if(!u.type&&u.movedAt!==clock)face(u,target.x-u.x,target.y-u.y)
   u.reveal=clock+2
   const d=dist(u,target)||1
   u.strike={t:clock,x:(target.x-u.x)/d,y:(target.y-u.y)/d}
-  shots.push({x:u.x,y:u.y,target,n,color,owner:u})
+  shots.push({x:u.x,y:u.y,target,n,color,owner:u,butterfly})
 }
 function cast(u,i){
   if(state!=='play'||!u.hp||u.cd[i]>0||u.stun>clock)return
@@ -495,9 +546,10 @@ function cast(u,i){
     return
   }
   u.cd[i]=cooldown;u.reveal=clock+2;u.castAt=clock
-  if(u===player)gameAudio.play('qer'[i])
+  const skill=u.id*3+i
+  if(u===player)gameAudio.skill(skill)
   if(focus&&i!==1)face(u,focus.x-u.x,focus.y-u.y)
-  switch(u.id*3+i){
+  switch(skill){
     case 0: hit(focus,102);focus.stun=clock+.85;break
     case 1: heal(u,180);u.armor=clock+3;break
     case 2: friends.forEach(v=>v.haste=clock+6);break
@@ -509,7 +561,7 @@ function cast(u,i){
       Object.assign(u,along(u.lane,u.s));heal(u,300);guard[u.team]=clock+7
       break
     case 5: targets.forEach(v=>hit(v,v.hp<v.max*.4?330:195));break
-    case 6: [focus,...targets.filter(v=>v!==focus)].slice(0,2).forEach(v=>fire(u,v,120,'#fff192'));break
+    case 6: [focus,...targets.filter(v=>v!==focus)].slice(0,2).forEach(v=>fire(u,v,120,'#fff192',true));break
     case 7: friends.forEach(v=>{heal(v,172);v.stun=v.slow=v.root=0});break
     case 8: targets.forEach(v=>{hit(v,150);v.root=clock+2.5});break
     case 9: hit(focus,94);focus.weak=clock+4;break
@@ -527,7 +579,9 @@ function cast(u,i){
     case 16:heal(u,155);u.haste=clock+4;break
     case 17:targets.forEach(v=>{hit(v,190);v.stun=clock+1.1});break
   }
-  ring(u,['#89dfff','#80ffcb','#ffacdc'][i],203,name)
+  const single=[0,9,15].includes(skill)
+  const radius=single?62:[1,4,6,10,11,16].includes(skill)?86:203
+  ring(u,skillColors[skill],radius,name,skill,single?focus:u)
 }
 function advance(u,dt){
   const approaching=u.team?u.s>crossings[u.lane]:u.s<crossings[u.lane]
@@ -558,9 +612,7 @@ function tick(dt){
       if((!u.type||u.type===4)&&(u.revive-=dt)<=0){
         u.hp=u.max;u.aggro=u.focus=null
         if(!u.type){
-          u.detour=u.detourTarget=u.returnTo=null
-          u.s=u.team?lengths[u.lane]-82:82
-          Object.assign(u,along(u.lane,u.s))
+          returnToFountain(u)
         }
       }
       continue
@@ -575,7 +627,7 @@ function tick(dt){
     }
     if(!u.type){
       u.cd=u.cd.map(c=>Math.max(0,c-dt))
-      if(dist(u,cores[u.team])<145)u.hp=Math.min(u.max,u.hp+88*dt)
+      if(dist(u,cores[u.team])<145||dist(u,fountains[u.team])<100)u.hp=Math.min(u.max,u.hp+88*dt)
     }
     if(u.type<2&&u.stun>clock)continue
     const step=u.root>clock?0:dt*(u.slow>clock?.45:1)*(u.speed>clock?1.6:1)
@@ -591,7 +643,7 @@ function tick(dt){
       if(!dragon.hp||u.hp<145||phase>48)u.focus=null
       else if(phase>24&&phase<34&&dist(u,dragon)<730&&u.hp>420)u.focus=dragon
     }
-    const near=enemies(u,u===player?167:[142,49,191,158][u.type])
+    const near=enemies(u,u===player?167:[142,49,towerRange,158][u.type])
     let target=near[0]
     if(u===player&&!lock&&grass(u)&&u.reveal<=clock&&!seen(1,u))target=null
     if(u===player&&near.includes(lock))target=lock
@@ -615,8 +667,8 @@ function tick(dt){
         if(clock<pace.firstWave+lengths[u.lane]/(2*pace.soldier)&&fromBase>openingFront-65&&
            fromBase>=Math.abs(ownTower.s-(u.team?lengths[u.lane]:0))-65)continue
         // Wait outside tower range until an allied wave arrives.
-        const tower=towers.find(t=>t.hp&&t.team!==u.team&&dist(t,u)<207)
-        if(!tower||units.some(v=>v.hp&&v.team===u.team&&v.type===1&&dist(tower,v)<191))advance(u,step)
+        const tower=towers.find(t=>t.hp&&t.team!==u.team&&towerDistance(t,u)<towerRange+16)
+        if(!tower||units.some(v=>v.hp&&v.team===u.team&&v.type===1&&towerDistance(tower,v)<=towerRange))advance(u,step)
       }else advance(u,step)
       if(!u.type)recordStride(u,beforeX,beforeY)
     }
@@ -625,6 +677,7 @@ function tick(dt){
     if(!s.target.hp)return false
     move(s,s.target,620,dt)
     if(dist(s,s.target)>4)return true
+    if(s.owner===player&&seen(0,s.target))gameAudio.play('impact')
     damage(s.target,s.n,s.owner);return false
   })
   effects=effects.filter(e=>(e.time-=dt)>0)
@@ -726,7 +779,7 @@ function drawBadge(u,reserved){
     reserved.push({x,y:y+by,w:118})
   }
   if(type===3){
-    by=team?-138:95
+    by=team?-138:-156
     reserved.push({x,y:y+by,w:168})
   }
   if(!type||dragon){
@@ -895,14 +948,12 @@ function render(){
   ctx.scale(sx,sy)
   ctx.translate(-camera.x,-camera.y)
   paintGarden()
+  fountains.forEach(paintFountain)
   if(state!=='ready')drawFog()
   if(player.hp){
     ctx.lineWidth=2
     if(goal?.length&&!lock)ellipse(goal.at(-1).x,goal.at(-1).y,14,8,'#95ffde')
-    for(const t of towers)if(t.team&&t.hp&&dist(t,player)<280){
-      ellipse(t.x,t.y,191,191,'#ff453027',true)
-      ellipse(t.x,t.y,191,191,'#ff8278ac')
-    }
+    for(const t of towers)if(t.team&&t.hp&&dist(t,player)<towerRange/towerScale+90)paintTowerRange(t)
   }
   const visible=[]
   for(const u of units.slice().sort((a,b)=>a.y-b.y)){
@@ -931,17 +982,19 @@ function render(){
   $('#buff').textContent=buffs.flatMap((row,t)=>row.map((v,i)=>v>clock?(t?'红':'蓝')+'方 · '+(i?'小龙 ':'大龙 ')+Math.ceil(v-clock)+'s':'')).filter(Boolean).join('\n')
   skills.forEach((b,i)=>b.querySelector('i').textContent=player.cd[i]?Math.ceil(player.cd[i]):'')
 }
-let last=0,previousState
+let last=0,previousState,frameId
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000)
   last=now
   if(state==='play')tick(dt)
-  if(state==='play'||state==='ready')sceneTime+=dt
-  if(state==='play'||state==='ready'||state!==previousState)render()
+  if(state==='ready')return
+  if(state==='play')sceneTime+=dt
+  if(state==='play'||state!==previousState)render()
   previousState=state
-  requestAnimationFrame(frame)
+  frameId=requestAnimationFrame(frame)
 }
 init()
+openRoster()
 resizeArena()
 window.addEventListener('resize',resizeArena)
 async function boot(){
@@ -954,7 +1007,12 @@ async function boot(){
   prepareTerrain().catch(error=>console.warn('高清地图加载失败，使用基础地图',error))
   const assets=[strongholds,sprites,wild]
   await Promise.all(assets.map(cacheSprite))
-  render()
-  requestAnimationFrame(frame)
+  $('#confirm').disabled=false
+  $('#confirm').textContent='开始对战'
 }
-boot()
+boot().catch(error=>{
+  console.error(error)
+  $('#confirm').textContent='加载失败，点击重试'
+  $('#confirm').disabled=false
+  $('#confirm').onclick=()=>location.reload()
+})

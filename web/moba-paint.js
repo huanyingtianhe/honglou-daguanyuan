@@ -337,6 +337,20 @@ function paintDragon(u,h,bob){
   }
   ctx.restore()
 }
+function paintTowerRange(t){
+  const inside=towerDistance(t,player)<=towerRange
+  ctx.save()
+  ctx.translate(t.x,t.y)
+  ctx.scale(1/towerScale,towerScale)
+  const shade=ctx.createRadialGradient(0,0,0,0,0,towerRange)
+  shade.addColorStop(0,'#ad351500')
+  shade.addColorStop(.82,inside?'#e4381e2b':'#d9532216')
+  shade.addColorStop(1,inside?'#ff482477':'#ff733b4d')
+  ellipse(0,0,towerRange,towerRange,shade,true)
+  ctx.lineWidth=inside?2.5:1.6
+  ellipse(0,0,towerRange,towerRange,inside?'#ff8161':'#ffb17bcc')
+  ctx.restore()
+}
 function paintAura(u,h){
   const y=u.tier===2?-h*.52:-h*.22
   ctx.save()
@@ -421,6 +435,71 @@ function paintHero(u,h){
   }
   ctx.restore()
 }
+const skillColors=[
+  '#ffb974','#ffbbd6','#ffdb85','#9beaff','#99ffed','#ff98c6',
+  '#ffed85','#a1ffe1','#ffce59','#ffc488','#80edff','#ffba5f',
+  '#98fff4','#ffc5df','#c4adff','#ffaf75','#ffde82','#ff845f'
+]
+function paintSkill(e,f){
+  const {x,y,skill,color,radius}=e
+  const r=radius*(1-(1-f)**3)
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.globalAlpha=Math.min(1,(1-f)*1.8)
+  light(0,-25,65,color+'90')
+  ctx.lineWidth=1.8
+  if([0,1,4,6,9,10,11,15,16].includes(skill))ctx.scale(1,.58)
+  ellipse(0,0,r,r,color+'83')
+  if(!reducedMotion.matches){
+    const count=skill===3?55:skill===5?42:18
+    for(let j=0;j<count;j++){
+      const seed=driftSeed(j+7),a=j*2.4+f*(skill===5?3.4:.7)
+      const d=r*(.32+.68*seed)
+      const px=Math.cos(a)*d,py=Math.sin(a)*d
+      const phase=cycle(f*2+seed)
+      ctx.save()
+      ctx.translate(px,py)
+      if(skill===3){
+        ctx.translate(0,-(1-phase)*94)
+        ctx.strokeStyle=color
+        ctx.beginPath();ctx.moveTo(6,-23);ctx.lineTo(0,0);ctx.stroke()
+        ellipse(0,0,1.8,3,'#efffff',true)
+        if(phase>.8)ellipse(0,(1-phase)*94,8,3,color)
+      }else if([1,5,13].includes(skill)){
+        ctx.translate(0,-Math.sin(f*Math.PI)*seed*54)
+        ctx.rotate(a+f*4)
+        ctx.scale(1,.38+.62*Math.abs(Math.cos(a*3)))
+        petal(0,0,0,7+seed*7)
+      }else if([4,7,10,16].includes(skill)){
+        const lift=phase*120
+        const beam=ctx.createLinearGradient(0,0,0,-lift-1)
+        beam.addColorStop(0,color+'00');beam.addColorStop(1,color+'be')
+        ctx.fillStyle=beam;ctx.fillRect(-1,-lift,2,lift)
+        ellipse(0,-lift,2,4,'#ffffdf',true)
+      }else if([0,9,11,15,17].includes(skill)){
+        ctx.rotate(a)
+        const length=radius*.42*(1-f)
+        ctx.fillStyle=color
+        ctx.beginPath();ctx.moveTo(-length,-3);ctx.lineTo(0,0);ctx.lineTo(-length,3);ctx.fill()
+      }else if(skill===14){
+        ctx.beginPath();ctx.arc(0,0,10,0,Math.PI)
+        ctx.quadraticCurveTo(1,4,10,0);ctx.fillStyle=color;ctx.fill()
+      }else{
+        ctx.rotate(a+f*3)
+        ellipse(0,0,skill===8?7:3,9,color,skill!==8)
+        if(skill===6)ellipse(6,0,3,7,'#fff5c6',true)
+      }
+      ctx.restore()
+    }
+  }
+  ctx.restore()
+  if(e.source===player){
+    ctx.save()
+    ctx.globalAlpha=Math.min(1,(1-f)*3)
+    label(e.label,x,y+49,color,20)
+    ctx.restore()
+  }
+}
 function paintCombat(){
   ctx.save()
   for(const s of shots){
@@ -432,24 +511,26 @@ function paintCombat(){
     ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x-36*dx,s.y-36*dy);ctx.stroke()
     light(s.x,s.y,23,s.color+'ca')
     ellipse(s.x,s.y,5,5,'#fffdeb',true)
+    if(s.butterfly){
+      const span=reducedMotion.matches?8:5+6*Math.abs(Math.sin(sceneTime*28))
+      for(const side of [-1,1])ellipse(s.x+side*span,s.y-3,span,8,'#fff09bdc',true)
+    }
   }
   for(const e of effects){
     if(!seen(0,e.source)||!onScreen(e.x,e.y,e.radius))continue
     const progress=1-e.time/.65
+    if(e.skill!=null){
+      paintSkill(e,progress)
+      continue
+    }
     const r=e.radius*(1-(1-progress)**3)
     ctx.globalAlpha=1-progress
     ctx.lineWidth=2.5
     ellipse(e.x,e.y,r,r,e.color);ellipse(e.x,e.y,r,r,e.color+'26',true)
-    if(e.label&&e.source===player)label(e.label,e.x,e.y+49,e.color,20)
     for(let i=0;i<28;i++){
       const a=i*2.4+progress*.86,d=r*(.4+.6*driftSeed(i))
       const x=e.x+Math.cos(a)*d,y=e.y+Math.sin(a)*d
-      if(e.label==='葬花')petal(x,y,a+progress*4,10)
-      else if(e.label==='哭'){
-        ctx.strokeStyle='#abedff'
-        ctx.beginPath();ctx.moveTo(x+5,y-18);ctx.lineTo(x,y);ctx.stroke()
-        ellipse(x,y,2.4,3.5,'#dcffff',true)
-      }else ellipse(x,y,2.3,3.7,e.color,true)
+      ellipse(x,y,2.3,3.7,e.color,true)
     }
   }
   for(const hit of impacts){
@@ -482,6 +563,40 @@ function paintNumbers(reserved){
     reserved.push({x,y,w:56})
     ctx.globalAlpha=Math.min(1,2*(1-f))
     label('−'+hit.n,x,y,hit.received?'#ff9691':'#ffe299',size)
+  }
+  ctx.restore()
+}
+function paintFountain(p,team){
+  if(!onScreen(p.x,p.y,140))return
+  ctx.save()
+  ctx.translate(p.x,p.y)
+  ctx.scale(1,.56)
+  const water=ctx.createRadialGradient(0,0,6,0,0,110)
+  water.addColorStop(0,team?'#ffd6b5ce':'#d3fff9e0')
+  water.addColorStop(.78,team?'#be6455ae':'#26898cbf')
+  water.addColorStop(1,'#283338b8')
+  ellipse(0,6,112,112,'#493b2e99',true)
+  ellipse(0,0,110,110,water,true)
+  ctx.lineWidth=5
+  ellipse(0,0,110,110,'#dbbf88')
+  ctx.lineWidth=2
+  ellipse(0,0,102,102,'#fff2c2')
+  const t=reducedMotion.matches?0:sceneTime
+  for(let i=0;i<3;i++){
+    const phase=(t*.32+i/3)%1
+    ctx.globalAlpha=1-phase
+    ellipse(0,0,98*phase,98*phase,'#fffbe1')
+  }
+  ctx.globalAlpha=.72
+  for(let i=0;i<12;i++){
+    ctx.rotate(Math.PI/6)
+    ctx.strokeStyle='#f7e3af'
+    ctx.beginPath()
+    ctx.moveTo(0,30)
+    ctx.bezierCurveTo(-8,59,-29,66,0,97)
+    ctx.bezierCurveTo(29,66,8,59,0,30)
+    ctx.stroke()
+    ellipse(0,89,2,4,'#fff0bd',true)
   }
   ctx.restore()
 }

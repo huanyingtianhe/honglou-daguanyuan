@@ -10,15 +10,10 @@
 
 <canvas id="arena" width="1600" height="900"></canvas>
 <canvas id="mini" width="512" height="288" aria-label="战场小地图，按住拖动查看，松开返回英雄"></canvas>
-<button id="sound" aria-label="关闭音效" title="音效（M）"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+<button id="sound" aria-label="关闭全部声音" title="全部声音（M）"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
 <div id="buff"></div><div id="notice"></div>
 <button id="stats" aria-label="查看战绩" title="按住 Tab 查看战绩"><kbd>Tab</kbd> <time>00:00</time> <span id="wave"></span></button>
 <button id="pause" aria-label="暂停" hidden>Ⅱ</button>
-<button id="guide" aria-label="玩法说明">?</button>
-<div id="launch">
-<button id="pick"><span id="face"></span><strong></strong> ▾</button>
-<button id="start">开始对战</button>
-</div>
 <div class="skills">
 <button><svg viewBox="0 0 48 48"><path/></svg><kbd>Q</kbd><i></i></button>
 <button><svg viewBox="0 0 48 48"><path/></svg><kbd>E</kbd><i></i></button>
@@ -32,6 +27,7 @@
 </main>
 <dialog id="panel">
   <h2></h2><p></p>
+  <label id="musicLevel">战斗音乐 <input id="musicVolume" type="range" min="0" max="100" step="5" value="50"><output for="musicVolume">50%</output></label>
   <fieldset id="quality">
     <legend>渲染分辨率</legend>
     <label><input type="radio" name="resolution" value="auto" checked>自动</label>
@@ -43,7 +39,11 @@
   <button id="resume"></button><button id="reset">重新开局</button><a href="/">返回大观园</a>
 </dialog>
 <dialog id="roster" aria-label="选择出战英雄">
-  <div id="heading">金陵争锋　·　选择英雄<button id="back" aria-label="取消选择">×</button></div>
+  <div id="heading">
+    <span>金陵争锋 · 3v3 选将</span>
+    <div class="lanes" role="group" aria-label="选择分路"><button>上路</button><button>中路</button><button>下路</button></div>
+    <button id="rosterSound" title="全部声音（M）">声音开</button><button id="guide">玩法</button><a href="/">返回大观园</a>
+  </div>
   <div id="showcase">
     <div id="stage"><div id="portrait"></div></div>
     <div id="profile">
@@ -51,7 +51,7 @@
       <div id="abilities"></div>
     </div>
   </div>
-  <div id="selection"><div id="choices"></div><button id="confirm">确认出战</button></div>
+  <div id="selection"><div id="choices"></div><button id="confirm" disabled>地图加载中</button></div>
 </dialog>
 <script src="moba-audio.js"></script>
 <script src="moba-paint.js"></script>

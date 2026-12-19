@@ -5,7 +5,7 @@ function gardenRoads(routes,project){
     [[152,335],[191,344],[243,342],[309,346],[378,370],[438,401],[513,387],[586,388],[628,402],[657,441],[685,484],[733,537]],
     [[448,682],[467,619],[467,577],[431,536],[378,507],[349,477],[397,435],[438,401],[467,373],[473,344]],
     // West bank, between mid and bottom.
-    [[667,578],[645,609],[635,655],[693,683],[750,752],[796,764],[849,742],[912,711],[961,669],[1008,625],[1018,605]],
+    [[667,578],[645,609],[635,655],[690,667],[731,694],[753,747],[796,764],[849,742],[912,711],[961,669],[1008,625],[1018,605]],
     [[869,881],[887,813],[918,762],[961,669],[971,619],[952,570],[893,543],[843,479]],
     // East bank, between top and mid.
     [[561,87],[592,143],[659,176],[711,203],[773,226],[826,258],[879,305],[932,344],[979,406]],
@@ -19,7 +19,7 @@ function gardenRoads(routes,project){
   // Stagger the cover on both shoulders, leaving the center of each trail open.
   const bushes=[
     [261,321],[330,379],[400,460],[414,557],[508,367],[643,464],
-    [664,649],[753,720],[837,769],[919,664],[951,748],[889,523],
+    [664,649],[776,718],[837,769],[919,664],[951,748],[889,523],
     [652,209],[752,199],[807,153],[855,251],[699,233],[899,349],
     [1081,453],[1174,532],[1270,473],[1347,347],[1385,530],[1331,631],[1380,693]
   ].map(project)
@@ -239,6 +239,20 @@ function paintDirtTrails(ground){
   c.lineCap=c.lineJoin='round'
   dressTrail(c,layer,sx,sy,ground)
   preserveCurbs(c)
+  // The path runs behind the south pavilion. Keep the original finial,
+  // swept eaves and lantern in front of both the soil and the grass.
+  c.save()
+  c.scale(world.w/1670,world.h/941)
+  c.translate(600,640)
+  c.scale(1/3,1/3)
+  c.globalCompositeOperation='destination-out'
+  const pavilion=new Path2D('M75 183 Q150 273 232 190 L219 183 L227 161 L245 168 Q241 148 262 136 Q277 138 277 161 L285 174 L301 186 L298 195 Q379 254 435 188 Q414 249 368 271 L390 261 L429 291 L410 306 L422 386 L356 420 L161 373 L156 280 Q99 249 75 183 Z')
+  c.fillStyle='#000'
+  c.fill(pavilion)
+  c.lineWidth=6
+  c.strokeStyle='#0009'
+  c.stroke(pavilion)
+  c.restore()
   c.globalCompositeOperation='destination-out'
   c.strokeStyle='#000'
   for(let i=0;i<8;i++){
