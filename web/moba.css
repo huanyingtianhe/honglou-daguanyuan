@@ -108,3 +108,14 @@ main{touch-action:pan-x pan-y}
   #heading .lanes{order:1;width:100%;margin:0}
   #heading .lanes button{flex:1}
 }
+#stage{height:clamp(335px,53vh,510px);background:radial-gradient(ellipse 30% 4% at 50% 91%,#6a482a66,transparent),radial-gradient(circle closest-side,#fff8e5cc 94%,#bd925676 95%,transparent 95.6%)}
+#figure{height:100%;width:100%;cursor:grab;touch-action:none;visibility:hidden}
+#figure:active{cursor:grabbing}
+#stage small{display:none;position:absolute;bottom:3%;right:5%;font:12px "Microsoft YaHei",sans-serif;color:#705637}
+#stage.modeled #figure{visibility:visible}
+#stage.modeled #portrait{visibility:hidden}
+#stage.modeled small{display:block}
+@media(max-height:620px){#stage{height:clamp(222px,54vh,326px)}}
+@media(max-width:680px){#stage{height:clamp(190px,30vh,310px)}}
+#stage.modeled{background:radial-gradient(ellipse 32% 4% at 50% 93%,#6a482a55,transparent)}
+#stage.modeled:before{content:"";position:absolute;height:88%;aspect-ratio:1;max-width:96%;border-radius:50%;background:linear-gradient(#fff4de85,#f9ebcebb),url(assets/moba-garden.png) 36% 48% / 230%;border:1px solid #ad854d;outline:1px solid #ae854b88;outline-offset:5px;box-shadow:inset 0 0 48px 14px #ffefd3;filter:saturate(.65)}

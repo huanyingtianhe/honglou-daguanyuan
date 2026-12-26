@@ -243,6 +243,7 @@ function previewHero(id){
   const [name,...moves]=book[id]
   $('#identity').textContent=name
   $('#specialty').textContent=specialties[id]
+  $('#stage').dataset.hero=id
   showPortrait($('#portrait'),id)
   $('#abilities').replaceChildren(...moves.map(([title,detail,seconds],i)=>{
     const row=document.createElement('div')
